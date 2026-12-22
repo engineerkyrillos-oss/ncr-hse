@@ -1,0 +1,232 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Report, Settings, View } from '@/lib/types';
+import { loadReports, loadSettings, saveReports, saveSettings } from '@/lib/storage';
+import { t } from '@/lib/i18n';
+import { blankReport } from '@/lib/ncr';
+import {
+  IconDash, IconList, IconPlus, IconDoc, IconGear, IconGlobe, IconSun, IconMoon,
+} from './icons';
+import Dashboard from './Dashboard';
+import ReportsList from './ReportsList';
+import ReportForm from './ReportForm';
+import ReportPreview from './ReportPreview';
+import SettingsPanel from './SettingsPanel';
+
+export default function App() {
+  const [reports, setReports] = useState<Report[]>([]);
+  const [settings, setSettings] = useState<Settings>({ font: 'Tahoma', zoom: 0, lang: 'ar', theme: 'light', mail: {} });
+  const [view, setView] = useState<View>('dash');
+  const [editing, setEditing] = useState<Report | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
+  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    setSettings(loadSettings());
+    loadReports().then((r) => {
+      setReports(r);
+      setReady(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (ready) saveReports(reports);
+  }, [reports, ready]);
+
+  useEffect(() => {
+    saveSettings(settings);
+    const el = document.documentElement;
+    el.lang = settings.lang;
+    el.dir = settings.lang === 'ar' ? 'rtl' : 'ltr';
+    el.dataset.theme = settings.theme;
+  }, [settings]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const lang = settings.lang;
+  const notify = (text: string, kind: 'ok' | 'err' = 'ok') => setToast({ kind, text });
+
+  const startNew = () => {
+    setEditing(blankReport(reports));
+    setView('form');
+  };
+
+  const openEdit = (r: Report) => {
+    setEditing({ ...r });
+    setView('form');
+  };
+
+  const openReport = (r: Report) => {
+    setViewing(r.id);
+    setView('report');
+  };
+
+  const saveReport = (r: Report) => {
+    const stamped: Report = { ...r, updatedAt: Date.now(), createdAt: r.createdAt || Date.now() };
+    setReports((prev) => {
+      const i = prev.findIndex((x) => x.id === r.id);
+      if (i < 0) return [...prev, stamped];
+      const copy = prev.slice();
+      copy[i] = stamped;
+      return copy;
+    });
+    setEditing(stamped);
+  };
+
+  const removeReports = (ids: number[]) => {
+    setReports((prev) => prev.filter((r) => !ids.includes(r.id)));
+    if (viewing && ids.includes(viewing)) setViewing(null);
+  };
+
+  const nav = useMemo(
+    () => [
+      { v: 'dash' as View, label: t(lang, 'dash'), icon: <IconDash /> },
+      { v: 'list' as View, label: t(lang, 'list'), icon: <IconList /> },
+      { v: 'form' as View, label: t(lang, 'newReport'), icon: <IconPlus /> },
+      { v: 'report' as View, label: t(lang, 'report'), icon: <IconDoc /> },
+      { v: 'settings' as View, label: t(lang, 'settings'), icon: <IconGear /> },
+    ],
+    [lang],
+  );
+
+  const go = (v: View) => {
+    if (v === 'form' && !editing) setEditing(blankReport(reports));
+    setView(v);
+  };
+
+  const currentForReport = viewing ? reports.find((r) => r.id === viewing) || null : null;
+
+  return (
+    <div className="shell">
+      <header className="topbar app-chrome">
+        <div className="brand">
+          <div className="brand-mark">NCR</div>
+          <div>
+            <div className="brand-title">{t(lang, 'appName')}</div>
+            <div className="brand-sub">{t(lang, 'appSub')}</div>
+          </div>
+        </div>
+        <div className="topbar-actions">
+          <button className="btn btn-ghost btn-icon" title={t(lang, 'settingsLang')} aria-label={t(lang, 'settingsLang')}
+            onClick={() => setSettings({ ...settings, lang: lang === 'ar' ? 'en' : 'ar' })}>
+            <IconGlobe />
+          </button>
+          <button className="btn btn-ghost btn-icon" title={t(lang, 'theme')} aria-label={t(lang, 'theme')}
+            onClick={() => setSettings({ ...settings, theme: settings.theme === 'light' ? 'dark' : 'light' })}>
+            {settings.theme === 'light' ? <IconMoon /> : <IconSun />}
+          </button>
+          <button className="btn btn-primary" onClick={startNew}>
+            <IconPlus size={18} />
+            {t(lang, 'newReport')}
+          </button>
+        </div>
+      </header>
+
+      <div className="mobile-nav app-chrome">
+        {nav.map((n) => (
+          <button key={n.v} className="nav-item" aria-current={view === n.v ? 'page' : undefined} onClick={() => go(n.v)}>
+            {n.icon}
+            {n.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="layout">
+        <aside className="sidebar app-chrome">
+          {nav.map((n) => (
+            <button key={n.v} className="nav-item" aria-current={view === n.v ? 'page' : undefined} onClick={() => go(n.v)}>
+              {n.icon}
+              {n.label}
+            </button>
+          ))}
+          <div style={{ marginTop: 'auto', fontSize: 12, color: 'var(--muted)', padding: '8px 12px' }}>
+            {t(lang, 'stored')}
+          </div>
+        </aside>
+
+        <main className="main">
+          <div className="main-inner">
+            {view === 'dash' && (
+              <Dashboard reports={reports} lang={lang} onNew={startNew} onOpen={openReport} onEdit={openEdit} goList={() => go('list')} />
+            )}
+            {view === 'list' && (
+              <ReportsList
+                reports={reports}
+                lang={lang}
+                settings={settings}
+                onOpen={openReport}
+                onEdit={openEdit}
+                onDelete={(ids) => removeReports(ids)}
+                onNotify={notify}
+                onImport={(rs) => setReports((prev) => {
+                  const m = new Map(prev.map((r) => [r.id, r]));
+                  rs.forEach((r) => m.set(r.id, r));
+                  return [...m.values()];
+                })}
+                onReplace={(rs) => setReports(rs)}
+                onNew={startNew}
+              />
+            )}
+            {view === 'form' && editing && (
+              <ReportForm
+                report={editing}
+                lang={lang}
+                reports={reports}
+                onChange={setEditing}
+                onSave={(r) => { saveReport(r); notify(t(lang, 'saved')); }}
+                onSaved={openReport}
+                onCancel={() => go('list')}
+              />
+            )}
+            {view === 'report' && (
+              <ReportPreview
+                reports={reports}
+                lang={lang}
+                settings={settings}
+                current={currentForReport || reports[reports.length - 1] || null}
+                onPick={(r) => setViewing(r.id)}
+                onEdit={openEdit}
+                onNotify={notify}
+              />
+            )}
+            {view === 'settings' && (
+              <SettingsPanel
+                settings={settings}
+                setSettings={setSettings}
+                lang={lang}
+                reports={reports}
+                onImport={(rs) => setReports((prev) => {
+                  const m = new Map(prev.map((r) => [r.id, r]));
+                  rs.forEach((r) => m.set(r.id, r));
+                  return [...m.values()];
+                })}
+                onReplace={(rs) => setReports(rs)}
+                onNotify={notify}
+              />
+            )}
+          </div>
+        </main>
+      </div>
+
+      {toast && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed', insetInlineStart: '50%', transform: 'translateX(-50%)', bottom: 24, zIndex: 50,
+            background: toast.kind === 'err' ? 'var(--danger)' : 'var(--text)',
+            color: toast.kind === 'err' ? '#fff' : 'var(--surface)',
+            padding: '10px 18px', borderRadius: 999, fontSize: 14, boxShadow: 'var(--shadow-2)',
+          }}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}
