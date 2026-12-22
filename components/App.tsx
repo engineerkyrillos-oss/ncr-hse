@@ -14,6 +14,7 @@ import ReportsList from './ReportsList';
 import ReportForm from './ReportForm';
 import ReportPreview from './ReportPreview';
 import SettingsPanel from './SettingsPanel';
+import Login from './Login';
 
 export default function App() {
   const [reports, setReports] = useState<Report[]>([]);
@@ -22,15 +23,30 @@ export default function App() {
   const [editing, setEditing] = useState<Report | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
+  const [auth, setAuth] = useState<{ state: 'checking' | 'in' | 'out'; needsSetup: boolean; name?: string }>({ state: 'checking', needsSetup: false });
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const checkAuth = async () => {
+    try {
+      const r = await fetch('/api/auth/me', { cache: 'no-store' });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        setAuth({ state: 'in', needsSetup: false, name: j.user?.name || j.user?.email });
+        const { reports: rs, online } = await fetchReports();
+        setReports(rs);
+        setReady(true);
+        if (!online) setToast({ kind: 'err', text: 'قاعدة البيانات غير متاحة الآن — بتعرض نسخة محفوظة على الجهاز' });
+        return;
+      }
+      setAuth({ state: 'out', needsSetup: !!j.needsSetup });
+    } catch {
+      setAuth({ state: 'out', needsSetup: false });
+    }
+  };
 
   useEffect(() => {
     setSettings(loadSettings());
-    fetchReports().then(({ reports: r, online }) => {
-      setReports(r);
-      setReady(true);
-      if (!online) setToast({ kind: 'err', text: 'قاعدة البيانات غير متاحة الآن — بتعرض نسخة محفوظة على الجهاز' });
-    });
+    checkAuth();
   }, []);
 
   useEffect(() => {
@@ -122,6 +138,14 @@ export default function App() {
 
   const currentForReport = viewing ? reports.find((r) => r.id === viewing) || null : null;
 
+  if (auth.state === 'checking') {
+    return <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>...</div>;
+  }
+
+  if (auth.state === 'out') {
+    return <Login needsSetup={auth.needsSetup} onDone={() => { setAuth({ state: 'checking', needsSetup: false }); checkAuth(); }} />;
+  }
+
   return (
     <div className="shell">
       <header className="topbar app-chrome">
@@ -140,6 +164,18 @@ export default function App() {
           <button className="btn btn-ghost btn-icon" title={t(lang, 'theme')} aria-label={t(lang, 'theme')}
             onClick={() => setSettings({ ...settings, theme: settings.theme === 'light' ? 'dark' : 'light' })}>
             {settings.theme === 'light' ? <IconMoon /> : <IconSun />}
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={async () => {
+              await fetch('/api/auth/logout', { method: 'POST' });
+              setReports([]);
+              setReady(false);
+              setAuth({ state: 'out', needsSetup: false });
+            }}
+            title="خروج"
+          >
+            خروج
           </button>
           <button className="btn btn-primary" onClick={startNew}>
             <IconPlus size={18} />
