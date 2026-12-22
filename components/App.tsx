@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Report, Settings, View } from '@/lib/types';
-import { loadReports, loadSettings, saveReports, saveSettings } from '@/lib/storage';
+import { loadSettings, saveSettings } from '@/lib/storage';
+import { fetchReports, pushReports, deleteReports as apiDelete, cacheReports } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { blankReport } from '@/lib/ncr';
 import {
@@ -25,15 +26,12 @@ export default function App() {
 
   useEffect(() => {
     setSettings(loadSettings());
-    loadReports().then((r) => {
+    fetchReports().then(({ reports: r, online }) => {
       setReports(r);
       setReady(true);
+      if (!online) setToast({ kind: 'err', text: 'قاعدة البيانات غير متاحة الآن — بتعرض نسخة محفوظة على الجهاز' });
     });
   }, []);
-
-  useEffect(() => {
-    if (ready) saveReports(reports);
-  }, [reports, ready]);
 
   useEffect(() => {
     saveSettings(settings);
@@ -67,21 +65,43 @@ export default function App() {
     setView('report');
   };
 
-  const saveReport = (r: Report) => {
+  const saveReport = async (r: Report) => {
     const stamped: Report = { ...r, updatedAt: Date.now(), createdAt: r.createdAt || Date.now() };
-    setReports((prev) => {
-      const i = prev.findIndex((x) => x.id === r.id);
-      if (i < 0) return [...prev, stamped];
-      const copy = prev.slice();
-      copy[i] = stamped;
-      return copy;
-    });
+    const i = reports.findIndex((x) => x.id === r.id);
+    const next = i < 0 ? [...reports, stamped] : reports.map((x) => (x.id === r.id ? stamped : x));
+    setReports(next);
     setEditing(stamped);
+    cacheReports(next);
+    try {
+      await pushReports([stamped]);
+    } catch (e: any) {
+      notify('تعذر الحفظ في قاعدة البيانات: ' + String(e?.message || e), 'err');
+    }
   };
 
-  const removeReports = (ids: number[]) => {
-    setReports((prev) => prev.filter((r) => !ids.includes(r.id)));
+  const removeReports = async (ids: number[]) => {
+    const next = reports.filter((r) => !ids.includes(r.id));
+    setReports(next);
+    cacheReports(next);
     if (viewing && ids.includes(viewing)) setViewing(null);
+    try {
+      await apiDelete(ids);
+    } catch (e: any) {
+      notify('تعذر الحذف من قاعدة البيانات: ' + String(e?.message || e), 'err');
+    }
+  };
+
+  const importReports = async (rs: Report[], mode: 'upsert' | 'replace' = 'upsert') => {
+    try {
+      await pushReports(rs, mode);
+      const { reports: fresh } = await fetchReports();
+      setReports(fresh);
+    } catch (e: any) {
+      notify('تعذر الاستيراد: ' + String(e?.message || e), 'err');
+      const m = new Map(reports.map((r) => [r.id, r]));
+      rs.forEach((r) => m.set(r.id, r));
+      setReports([...m.values()]);
+    }
   };
 
   const nav = useMemo(
@@ -164,12 +184,8 @@ export default function App() {
                 onEdit={openEdit}
                 onDelete={(ids) => removeReports(ids)}
                 onNotify={notify}
-                onImport={(rs) => setReports((prev) => {
-                  const m = new Map(prev.map((r) => [r.id, r]));
-                  rs.forEach((r) => m.set(r.id, r));
-                  return [...m.values()];
-                })}
-                onReplace={(rs) => setReports(rs)}
+                onImport={(rs) => importReports(rs)}
+                onReplace={(rs) => importReports(rs, 'replace')}
                 onNew={startNew}
               />
             )}
@@ -201,12 +217,8 @@ export default function App() {
                 setSettings={setSettings}
                 lang={lang}
                 reports={reports}
-                onImport={(rs) => setReports((prev) => {
-                  const m = new Map(prev.map((r) => [r.id, r]));
-                  rs.forEach((r) => m.set(r.id, r));
-                  return [...m.values()];
-                })}
-                onReplace={(rs) => setReports(rs)}
+                onImport={(rs) => importReports(rs)}
+                onReplace={(rs) => importReports(rs, 'replace')}
                 onNotify={notify}
               />
             )}
