@@ -79,7 +79,7 @@ export async function loadReports(): Promise<Report[]> {
 }
 
 export function loadSettings(): Settings {
-  const base: Settings = { font: 'Tahoma', zoom: 0, lang: 'ar', theme: 'light', mail: {} };
+  const base: Settings = { font: 'IBM Plex Sans Arabic', zoom: 0, lang: 'ar', theme: 'light', mail: {} };
   try {
     const raw = localStorage.getItem(SET_KEY);
     if (raw) return { ...base, ...JSON.parse(raw) };

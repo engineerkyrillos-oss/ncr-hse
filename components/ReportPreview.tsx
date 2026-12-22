@@ -18,7 +18,7 @@ interface Props {
   onNotify: (text: string, kind?: 'ok' | 'err') => void;
 }
 
-const FONTS = ['Tahoma', 'Arial', 'Times New Roman', 'Simplified Arabic', 'Traditional Arabic', 'Segoe UI'];
+const FONTS = ['IBM Plex Sans Arabic', 'Inter', 'Tahoma', 'Arial', 'Times New Roman'];
 const SIZES: [string, number][] = [['small', -1], ['normal', 0], ['large', 1], ['larger', 2]];
 
 export default function ReportPreview({ reports, lang, settings, current, onPick, onEdit, onNotify }: Props) {

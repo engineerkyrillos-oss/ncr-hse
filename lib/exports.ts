@@ -20,7 +20,7 @@ export function standaloneHtml(r: Report, logos: string[], o: SheetOpts): string
   return (
     '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
     r.no +
-    '</title><style>body{font:15px/1.7 Tahoma,sans-serif;margin:12px;background:#fff;color:#000}table{border-collapse:collapse;width:100%;margin-bottom:10px}td,th{border:1px solid #889;padding:5px;text-align:right;white-space:pre-wrap}img{max-width:48%;max-height:240px}@page{size:A4;margin:10mm}body>div{max-width:190mm;margin:auto}@media print{body{margin:0;font-size:11px;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}td,th{padding:2px 5px}p{margin:0 0 3px}img{max-width:48%}}</style><style>body{font-family:"' +
+    '</title><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><style>body{font:15px/1.7 \'IBM Plex Sans Arabic\',sans-serif;margin:12px;background:#fff;color:#000}table{border-collapse:collapse;width:100%;margin-bottom:10px}td,th{border:1px solid #889;padding:5px;text-align:right;white-space:pre-wrap}img{max-width:48%;max-height:240px}@page{size:A4;margin:10mm}body>div{max-width:190mm;margin:auto}@media print{body{margin:0;font-size:11px;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}td,th{padding:2px 5px}p{margin:0 0 3px}img{max-width:48%}}</style><style>body{font-family:"' +
     o.font +
     '";font-size:' +
     (14 + o.zoom * 1.5) +

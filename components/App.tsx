@@ -16,7 +16,7 @@ import SettingsPanel from './SettingsPanel';
 
 export default function App() {
   const [reports, setReports] = useState<Report[]>([]);
-  const [settings, setSettings] = useState<Settings>({ font: 'Tahoma', zoom: 0, lang: 'ar', theme: 'light', mail: {} });
+  const [settings, setSettings] = useState<Settings>({ font: 'IBM Plex Sans Arabic', zoom: 0, lang: 'ar', theme: 'light', mail: {} });
   const [view, setView] = useState<View>('dash');
   const [editing, setEditing] = useState<Report | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
