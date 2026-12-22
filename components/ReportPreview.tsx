@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Report, Lang, Settings } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { buildSheet, buildMessage } from '@/lib/report';
-import { download, standaloneHtml, wordDoc, emlFile, emailList } from '@/lib/exports';
+import { download, downloadBlob, blobToBase64, standaloneHtml, emlWithDocx, emailList } from '@/lib/exports';
+import { buildDocx, loadImage } from '@/lib/docx';
 import { LOGOS } from '@/lib/logos';
 import { IconPrint, IconDownload, IconDoc } from './icons';
 
@@ -61,6 +62,15 @@ export default function ReportPreview({ reports, lang, settings, current, onPick
   if (!reports.length || !current) {
     return <div className="card card-pad empty">{t(lang, 'noReports')}</div>;
   }
+
+  const makeDocx = async () => {
+    const logoImgs = await Promise.all(LOGOS.map((l) => loadImage(l, 90, 55)));
+    const photoSrc = [current.p1, current.p2, current.p3];
+    const photoImgs = await Promise.all(
+      photoSrc.map((p) => (p ? loadImage(p, 150, 120) : Promise.resolve({ dataUrl: '', width: 0, height: 0 }))),
+    );
+    return buildDocx(current, logoImgs, photoImgs);
+  };
 
   const saveRoute = (nextTo: string, nextCc: string) => {
     try {
@@ -131,8 +141,13 @@ export default function ReportPreview({ reports, lang, settings, current, onPick
           <span className="spacer" />
           <button
             className="btn"
-            onClick={() => {
-              download(current.no + '.doc', wordDoc(sheet, images, o), 'application/msword');
+            onClick={async () => {
+              try {
+                const blob = await makeDocx();
+                downloadBlob(current.no + '.docx', blob);
+              } catch (e: any) {
+                onNotify('تعذر إنشاء ملف Word: ' + String(e?.message || e), 'err');
+              }
             }}
           >
             <IconDownload size={18} />{t(lang, 'word')}
@@ -204,10 +219,17 @@ export default function ReportPreview({ reports, lang, settings, current, onPick
           </button>
           <button
             className="btn"
-            onClick={() => {
+            onClick={async () => {
               if (!emailList(to)) return onNotify(t(lang, 'needEmail'), 'err');
               saveRoute(to, cc);
-              download(current.no + '.eml', emlFile(current, sheet, images, emailList(to), emailList(cc), msg, o), 'message/rfc822');
+              try {
+                const blob = await makeDocx();
+                const b64 = await blobToBase64(blob);
+                const name = (current.no || 'NCR').replace(/[^\w-]+/g, '-') + '.docx';
+                download(current.no + '.eml', emlWithDocx(current, emailList(to), emailList(cc), msg, b64, name), 'message/rfc822');
+              } catch (e: any) {
+                onNotify('تعذر إنشاء الإيميل: ' + String(e?.message || e), 'err');
+              }
             }}
           >
             {t(lang, 'email')}

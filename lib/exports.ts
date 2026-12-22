@@ -114,6 +114,51 @@ export function emlFile(r: Report, sheetHtml: string, images: string[], to: stri
   ].join('\r\n');
 }
 
+export function downloadBlob(name: string, blob: Blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+export async function blobToBase64(blob: Blob): Promise<string> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let out = '';
+  for (let i = 0; i < buf.length; i++) out += String.fromCharCode(buf[i]);
+  return btoa(out);
+}
+
+/** إيميل جاهز (X-Unsent) بمرفق .docx حقيقي */
+export function emlWithDocx(r: Report, to: string, cc: string, body: string, docxB64: string, fileName: string) {
+  const htmlBody =
+    '<html dir="rtl"><head><meta charset="utf-8"></head><body dir="rtl"><div dir="rtl" style="direction:rtl;text-align:right;font-family:Tahoma,Arial;font-size:11pt">' +
+    body.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] as string)).replace(/\n/g, '<br>') +
+    '</div></body></html>';
+  return [
+    'X-Unsent: 1',
+    'To: ' + to,
+    'Cc: ' + cc,
+    'Subject: =?UTF-8?B?' + b64('تقرير عدم مطابقة ' + r.no) + '?=',
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary="MAIL"',
+    '',
+    '--MAIL',
+    'Content-Type: text/html; charset="utf-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrap76(htmlBody),
+    '--MAIL',
+    'Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document; name="' + fileName + '"',
+    'Content-Transfer-Encoding: base64',
+    'Content-Disposition: attachment; filename="' + fileName + '"',
+    '',
+    docxB64.replace(/.{76}/g, '$&\r\n'),
+    '--MAIL--',
+    '',
+  ].join('\r\n');
+}
+
 export const emailList = (v: string) => (v.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).join(',');
 
 export { buildMessage };
