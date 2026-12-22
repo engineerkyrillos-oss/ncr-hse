@@ -15,14 +15,23 @@ let ready: Promise<void> | null = null;
 export function ensureSchema() {
   if (!ready) {
     ready = (async () => {
-      await sql`CREATE TABLE IF NOT EXISTS reports (
-        id BIGINT PRIMARY KEY,
-        no TEXT NOT NULL,
-        data JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      )`;
-      await sql`CREATE INDEX IF NOT EXISTS reports_no_idx ON reports (no)`;
-      await sql`CREATE INDEX IF NOT EXISTS reports_updated_idx ON reports (updated_at DESC)`;
+      const stmts = [
+        sql`CREATE TABLE IF NOT EXISTS reports (
+          id BIGINT PRIMARY KEY,
+          no TEXT NOT NULL,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS reports_no_idx ON reports (no)`,
+        sql`CREATE INDEX IF NOT EXISTS reports_updated_idx ON reports (updated_at DESC)`,
+      ];
+      for (const st of stmts) {
+        try {
+          await st;
+        } catch (e: any) {
+          if (!/already exists/i.test(String(e?.message || e))) throw e;
+        }
+      }
     })();
   }
   return ready;
