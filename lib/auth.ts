@@ -121,3 +121,58 @@ export async function currentUser(): Promise<SessionUser | null> {
     WHERE s.token = ${token} AND s.expires_at > now()`;
   return (rows[0] as SessionUser) || null;
 }
+
+export type AdminUser = { id: string; email: string; name: string; role: string; createdAt?: string };
+
+export async function listUsers(): Promise<AdminUser[]> {
+  await ensureAuthSchema();
+  const rows = await sql`SELECT id, email, name, role, created_at FROM users ORDER BY id ASC`;
+  return rows.map((r: any) => ({
+    id: String(r.id),
+    email: r.email,
+    name: r.name,
+    role: r.role,
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined,
+  }));
+}
+
+export async function countOwners(): Promise<number> {
+  await ensureAuthSchema();
+  const rows = await sql`SELECT count(*)::int AS n FROM users WHERE role = 'owner'`;
+  return rows[0]?.n ?? 0;
+}
+
+export async function getUserById(id: number) {
+  await ensureAuthSchema();
+  const rows = await sql`SELECT id, email, name, role FROM users WHERE id = ${id}`;
+  const r: any = rows[0];
+  return r ? ({ id: String(r.id), email: r.email, name: r.name, role: r.role } as AdminUser) : null;
+}
+
+export async function setUserPassword(id: number, password: string) {
+  await ensureAuthSchema();
+  const hash = hashPassword(password);
+  const rows = await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${id} RETURNING id`;
+  // أي جلسة قديمة تنتهي بعد تغيير كلمة المرور
+  await sql`DELETE FROM sessions WHERE user_id = ${id}`;
+  return rows.length > 0;
+}
+
+export async function setUserRole(id: number, role: string) {
+  await ensureAuthSchema();
+  const rows = await sql`UPDATE users SET role = ${role} WHERE id = ${id} RETURNING id`;
+  return rows.length > 0;
+}
+
+export async function setUserName(id: number, name: string) {
+  await ensureAuthSchema();
+  const rows = await sql`UPDATE users SET name = ${name} WHERE id = ${id} RETURNING id`;
+  return rows.length > 0;
+}
+
+export async function deleteUserById(id: number) {
+  await ensureAuthSchema();
+  await sql`DELETE FROM sessions WHERE user_id = ${id}`;
+  const rows = await sql`DELETE FROM users WHERE id = ${id} RETURNING id`;
+  return rows.length > 0;
+}

@@ -10,6 +10,7 @@ import { IconSearch, IconPrint, IconDownload, IconUpload, IconTrash, IconEdit, I
 
 interface Props {
   reports: Report[];
+  me?: { id: string; role: string };
   lang: Lang;
   settings: Settings;
   onOpen: (r: Report) => void;
@@ -23,7 +24,9 @@ interface Props {
 
 type SortKey = 'no' | 'date' | 'sev' | 'state';
 
-export default function ReportsList({ reports, lang, onOpen, onEdit, onDelete, onNotify, onImport, onNew }: Props) {
+export default function ReportsList({ reports, me, lang, onOpen, onEdit, onDelete, onNotify, onImport, onNew }: Props) {
+  const canManage = (r: Report) =>
+    !me || me.role === 'owner' || r.ownerId === null || r.ownerId === undefined || String(r.ownerId) === String(me.id);
   const [q, setQ] = useState('');
   const [month, setMonth] = useState('');
   const [dept, setDept] = useState('');
@@ -243,16 +246,20 @@ export default function ReportsList({ reports, lang, onOpen, onEdit, onDelete, o
                   <td>
                     <div className="row-actions">
                       <button className="btn btn-sm btn-ghost" title={t(lang, 'view')} onClick={() => onOpen(r)}><IconEye size={16} /></button>
-                      <button className="btn btn-sm btn-ghost" title={t(lang, 'edit')} onClick={() => onEdit(r)}><IconEdit size={16} /></button>
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        title={t(lang, 'del')}
-                        onClick={() => {
-                          if (confirm(t(lang, 'confirmDel'))) onDelete([r.id]);
-                        }}
-                      >
-                        <IconTrash size={16} />
-                      </button>
+                      {canManage(r) && (
+                        <button className="btn btn-sm btn-ghost" title={t(lang, 'edit')} onClick={() => onEdit(r)}><IconEdit size={16} /></button>
+                      )}
+                      {canManage(r) && (
+                        <button
+                          className="btn btn-sm btn-ghost"
+                          title={t(lang, 'del')}
+                          onClick={() => {
+                            if (confirm(t(lang, 'confirmDel'))) onDelete([r.id]);
+                          }}
+                        >
+                          <IconTrash size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

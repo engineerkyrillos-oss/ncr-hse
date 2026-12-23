@@ -1,6 +1,6 @@
 export type Lang = 'ar' | 'en';
 export type Theme = 'light' | 'dark';
-export type View = 'dash' | 'list' | 'form' | 'report' | 'settings';
+export type View = 'dash' | 'list' | 'form' | 'report' | 'settings' | 'accounts';
 
 export interface Report {
   id: number;
@@ -41,6 +41,8 @@ export interface Report {
   createdAt?: number;
   updatedAt?: number;
   closedAt?: string;
+  ownerId?: number | null;
+  ownerName?: string | null;
 }
 
 export interface MailRoute {

@@ -11,6 +11,7 @@ const D: Dict = {
   form: ['إدخال تقرير', 'Report entry'],
   report: ['التقرير والإرسال', 'Report & send'],
   settings: ['الإعدادات', 'Settings'],
+  accounts: ['الحسابات', 'Accounts'],
   total: ['إجمالي التقارير', 'Total reports'],
   open: ['مفتوح', 'Open'],
   closed: ['مغلق ومُتحقق', 'Closed & verified'],

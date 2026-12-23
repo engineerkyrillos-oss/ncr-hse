@@ -7,13 +7,14 @@ import { fetchReports, pushReports, deleteReports as apiDelete, cacheReports } f
 import { t } from '@/lib/i18n';
 import { blankReport } from '@/lib/ncr';
 import {
-  IconDash, IconList, IconPlus, IconDoc, IconGear, IconGlobe, IconSun, IconMoon,
+  IconDash, IconList, IconPlus, IconDoc, IconGear, IconGlobe, IconSun, IconMoon, IconUsers,
 } from './icons';
 import Dashboard from './Dashboard';
 import ReportsList from './ReportsList';
 import ReportForm from './ReportForm';
 import ReportPreview from './ReportPreview';
 import SettingsPanel from './SettingsPanel';
+import AccountsPanel from './AccountsPanel';
 import Login from './Login';
 
 export default function App() {
@@ -23,7 +24,7 @@ export default function App() {
   const [editing, setEditing] = useState<Report | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
-  const [auth, setAuth] = useState<{ state: 'checking' | 'in' | 'out'; needsSetup: boolean; name?: string }>({ state: 'checking', needsSetup: false });
+  const [auth, setAuth] = useState<{ state: 'checking' | 'in' | 'out'; needsSetup: boolean; name?: string; role?: string; id?: string }>({ state: 'checking', needsSetup: false });
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const checkAuth = async () => {
@@ -31,7 +32,7 @@ export default function App() {
       const r = await fetch('/api/auth/me', { cache: 'no-store' });
       const j = await r.json();
       if (r.ok && j.ok) {
-        setAuth({ state: 'in', needsSetup: false, name: j.user?.name || j.user?.email });
+        setAuth({ state: 'in', needsSetup: false, name: j.user?.name || j.user?.email, role: j.user?.role || 'member', id: String(j.user?.id || '') });
         const { reports: rs, online } = await fetchReports();
         setReports(rs);
         setReady(true);
@@ -120,19 +121,23 @@ export default function App() {
     }
   };
 
-  const nav = useMemo(
-    () => [
+  const isOwner = auth.role === 'owner';
+
+  const nav = useMemo(() => {
+    const items = [
       { v: 'dash' as View, label: t(lang, 'dash'), icon: <IconDash /> },
       { v: 'list' as View, label: t(lang, 'list'), icon: <IconList /> },
       { v: 'form' as View, label: t(lang, 'newReport'), icon: <IconPlus /> },
       { v: 'report' as View, label: t(lang, 'report'), icon: <IconDoc /> },
-      { v: 'settings' as View, label: t(lang, 'settings'), icon: <IconGear /> },
-    ],
-    [lang],
-  );
+    ];
+    if (isOwner) items.push({ v: 'accounts' as View, label: t(lang, 'accounts'), icon: <IconUsers /> });
+    if (isOwner) items.push({ v: 'settings' as View, label: t(lang, 'settings'), icon: <IconGear /> });
+    return items;
+  }, [lang, isOwner]);
 
   const go = (v: View) => {
     if (v === 'form' && !editing) setEditing(blankReport(reports));
+    if (!isOwner && (v === 'settings' || v === 'accounts')) v = 'dash';
     setView(v);
   };
 
@@ -214,6 +219,7 @@ export default function App() {
             {view === 'list' && (
               <ReportsList
                 reports={reports}
+                me={{ id: auth.id || '', role: auth.role || 'member' }}
                 lang={lang}
                 settings={settings}
                 onOpen={openReport}
@@ -247,7 +253,10 @@ export default function App() {
                 onNotify={notify}
               />
             )}
-            {view === 'settings' && (
+            {view === 'accounts' && isOwner && (
+              <AccountsPanel lang={lang} onNotify={notify} />
+            )}
+            {view === 'settings' && isOwner && (
               <SettingsPanel
                 settings={settings}
                 setSettings={setSettings}
