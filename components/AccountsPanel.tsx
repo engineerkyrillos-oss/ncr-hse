@@ -21,7 +21,8 @@ const T = {
     role: 'الدور',
     owner: 'مالك',
     member: 'عضو',
-    create: 'إنشاء الحساب',
+    create: 'إضافة الحساب',
+    creating: 'جارٍ الإضافة...',
     created: 'تم إنشاء الحساب.',
     list: 'الحسابات',
     you: 'أنت',
@@ -49,7 +50,8 @@ const T = {
     role: 'Role',
     owner: 'Owner',
     member: 'Member',
-    create: 'Create account',
+    create: 'Add account',
+    creating: 'Adding...',
     created: 'Account created.',
     list: 'Accounts',
     you: 'you',
@@ -189,9 +191,14 @@ export default function AccountsPanel({ lang, onNotify }: Props) {
             </select>
           </div>
           <div className="field full">
-            <button className="btn btn-primary" type="submit" disabled={busy}>
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={busy}
+              style={{ width: '100%', minHeight: 44, fontSize: 15, whiteSpace: 'nowrap' }}
+            >
               <IconPlus size={18} />
-              {busy ? '...' : L.create}
+              {busy ? L.creating : L.create}
             </button>
           </div>
         </form>
@@ -209,7 +216,7 @@ export default function AccountsPanel({ lang, onNotify }: Props) {
           ) : users.length === 0 ? (
             <div style={{ padding: 16, color: 'var(--muted)' }}>{L.empty}</div>
           ) : (
-            <table className="data">
+            <table className="data accounts">
               <thead>
                 <tr>
                   <th>{L.name}</th>
@@ -226,7 +233,7 @@ export default function AccountsPanel({ lang, onNotify }: Props) {
                     <td>
                       <span className={`badge ${u.role === 'owner' ? 'badge-closed' : 'badge-neutral'}`}>{u.role === 'owner' ? L.owner : L.member}</span>
                     </td>
-                    <td>
+                    <td className="acc-actions">
                       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center' }}>
                         {resetFor === u.id ? (
                           <>

@@ -302,14 +302,32 @@ table.data td.clamp { max-width: 320px; }
 @media (max-width: 900px) {
   .sidebar { display: none; }
   .main { padding: var(--s4); }
-  .topbar { padding: var(--s3) var(--s4); }
+  .topbar { padding: var(--s3) var(--s4); gap: var(--s2); }
   .brand-sub { display: none; }
+  .brand { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  .brand-title { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+  .topbar-actions { flex: 0 0 auto; }
   .mobile-nav {
     display: flex; gap: var(--s1); overflow-x: auto; padding: var(--s2) var(--s4);
     background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 65px; z-index: 19;
   }
   .mobile-nav .nav-item { flex: none; }
   .field.span-2 { grid-column: span 1; }
+}
+
+@media (max-width: 560px) {
+  .topbar .brand > div:not(.brand-mark) { display: none; }
+  .brand-mark { width: 34px; height: 34px; font-size: 12px; }
+  .topbar-actions { gap: 2px; }
+}
+
+@media (max-width: 560px) {
+  table.accounts, table.accounts tbody, table.accounts tr, table.accounts td { display: block; width: 100%; }
+  table.accounts thead { display: none; }
+  table.accounts tr { border-bottom: 1px solid var(--border); padding: var(--s3) 0; }
+  table.accounts tr:last-child { border-bottom: 0; }
+  table.accounts td { border: 0; padding: 4px var(--s4); }
+  table.accounts td.acc-actions > div { justify-content: flex-start !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
